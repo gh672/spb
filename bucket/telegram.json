@@ -1,0 +1,78 @@
+{
+    "version": "7.5.3",
+    "description": "A messaging app with a focus on speed and security",
+    "homepage": "https://telegram.org",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.5.3/td-portable-win-x64-7.5.3.zip",
+            "hash": "de0ddc61e7327c80056eecb6a41e32cb821210c4dd6626acb0d5b6b3b5fc3a37"
+        }
+    },
+    "extract_dir": "Telegram",
+    "pre_install": [
+        "# 创建启动脚本",
+        "Set-Content \"$dir\\telegram.cmd\" '@start \"Telegram\" /D \"%~dp0\" \"%~dp0Telegram.exe\" %*' -Encoding Ascii",
+        "$config = \"$dir\\tdata\"",
+        "$required = @('settingss', 'key_datas', 'usertag', 'shortcuts-custom.json')",
+        "# 检查必需文件",
+        "function Test-ConfigReady($path) {",
+        "    if (!(Test-Path -LiteralPath $path -PathType Container)) { return $false }",
+        "    foreach ($item in $required) {",
+        "        if (!(Test-Path -LiteralPath (Join-Path $path $item) -PathType Leaf)) { return $false }",
+        "    }",
+        "    return $true",
+        "}",
+        "# 启动 Telegram 初始化",
+        "$ready = $false",
+        "$process = Start-Process -FilePath \"$dir\\Telegram.exe\" -PassThru",
+        "try {",
+        "    $timeout = (Get-Date).AddSeconds(30)",
+        "    while ((Get-Date) -lt $timeout) {",
+        "        if (Test-ConfigReady $config) {",
+        "            $ready = $true",
+        "            break",
+        "        }",
+        "        if ($process.HasExited) { break }",
+        "        Start-Sleep -Milliseconds 500",
+        "    }",
+        "} finally {",
+        "    Start-Sleep -Seconds 5",
+        "    Get-Process -Name 'Telegram' -ErrorAction SilentlyContinue | Stop-Process -Force",
+        "    if (!$process.HasExited) {",
+        "        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue",
+        "    }",
+        "    Wait-Process -Id $process.Id -Timeout 10 -ErrorAction SilentlyContinue",
+        "}",
+        "# 检查初始化结果",
+        "if (!$ready) { error 'Telegram initialization failed' }"
+    ],
+    "post_install": "Get-ChildItem -LiteralPath \"$dir\" -Filter '*.original' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
+    "bin": "telegram.cmd",
+    "shortcuts": [
+        [
+            "Telegram.exe",
+            "Telegram"
+        ]
+    ],
+    "persist": [
+        "tdata\\settingss",
+        "tdata\\key_datas",
+        "tdata\\usertag",
+        "tdata\\shortcuts-custom.json"
+    ],
+    "notes": "Please disable Telegram's built-in updater (Settings > Advanced > Version and updates > Update automatically) and use 'scoop update telegram' instead, so Scoop's version tracking stays in sync.",
+    "checkver": {
+        "github": "https://github.com/telegramdesktop/tdesktop"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/telegramdesktop/tdesktop/releases/download/v$version/td-portable-win-x64-$version.zip",
+                "hash": {
+                    "url": "$url"
+                }
+            }
+        }
+    }
+}

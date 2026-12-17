@@ -1,0 +1,45 @@
+{
+    "version": "8.10.7.0",
+    "description": "网易有道词典",
+    "homepage": "https://cidian.youdao.com",
+    "license": "Proprietary",
+    "url": "https://download.ydstatic.com/cidian/static/8.10/20220418/YoudaoDictSetup.exe#/dl.7z",
+    "hash": "CC5EB23833575608D3A67E657356B8ACEBDAEEE13759E3C45A62CA317E5FB60B",
+    "pre_install": [
+        "Expand-7ZipArchive \"$dir\\`$PLUGINSDIR\\dict.7z\" \"$dir\"",
+
+        "$AdDir = \"$env:LOCALAPPDATA\\Yodao\\DeskDict\"",
+        "$AppDir = \"$dir\\DeskDict\"",
+        "$PersistDir = \"$persist_dir\\DeskDict\"",
+
+        "$config = Join-Path $PersistDir 'config.ini'",
+        "$wbConfig = Join-Path $PersistDir 'wb_config.ini'",
+
+        "if (!( (Test-Path -LiteralPath $config -PathType Leaf) -and (Test-Path -LiteralPath $wbConfig -PathType Leaf) )) {",
+        "    Remove-Item -LiteralPath $PersistDir -Recurse -Force -ErrorAction SilentlyContinue",
+        "    New-Item -ItemType Directory -Path $PersistDir -Force | Out-Null",
+        "    New-Item -ItemType File -Path $config -Force | Out-Null",
+        "    New-Item -ItemType File -Path $wbConfig -Force | Out-Null",
+        "}",
+
+        "Remove-Item -LiteralPath $AdDir  -Force -Recurse",
+        "Remove-Item -LiteralPath $AppDir -Force -Recurse",
+
+        "New-Item -ItemType Directory -Force -Path $AppDir | Out-Null",
+        "New-Item -ItemType Junction -Path $AdDir -Target $AppDir  | Out-Null"
+    ],
+    "post_install": [
+        "@('$PLUGINSDIR', 'uninst.exe', '$_67_') | ForEach-Object { Remove-Item \"$dir\\$_\" -ErrorAction SilentlyContinue -Force -Recurse }"
+    ],
+    "persist": [
+        "DeskDict\\config.ini",
+        "DeskDict\\wb_config.ini"
+    ],
+    "shortcuts": [
+        [
+            "YoudaoDict.exe",
+            "YoudaoDict"
+        ]
+    ],
+    "bin": "YoudaoDict.exe"
+}

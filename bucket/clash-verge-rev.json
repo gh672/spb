@@ -1,0 +1,89 @@
+{
+    "version": "2.6.0",
+    "description": "Continuation of Clash Verge - A Clash Meta GUI based on Tauri.",
+    "homepage": "https://github.com/clash-verge-rev/clash-verge-rev",
+    "license": "GPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.6.0/Clash.Verge_2.6.0_x64-setup.exe#/dl.7z",
+            "hash": "11c0acb973993910d49c85a6f8d3039372f4c88ddb64417005afc056656e93c0"
+        }
+    },
+    "pre_install": [
+        "Remove-Item \"$dir\\`$*\", \"$dir\\uninst*\" -Force -Recurse -ErrorAction SilentlyContinue",
+        "$AdDir = \"$env:APPDATA\\io.github.clash-verge-rev.clash-verge-rev\"",
+        "$AppDir = \"$dir\\io.github.clash-verge-rev.clash-verge-rev\"",
+        "$required = @('config.yaml', 'dns_config.yaml', 'profiles.yaml', 'verge.yaml')",
+        "Remove-Item -LiteralPath $AdDir  -Force -Recurse",
+        "Remove-Item -LiteralPath $AppDir -Force -Recurse",
+        "New-Item -ItemType Directory -Force -Path $AppDir | Out-Null",
+        "New-Item -ItemType Junction -Path $AdDir -Target $AppDir  | Out-Null",
+        "# 检查配置目录是否包含全部必需项目",
+        "function Test-ConfigReady($path) {",
+        "    foreach ($item in $required) {",
+        "        $itemPath = Join-Path $path $item",
+        "        if (!(Test-Path -LiteralPath $itemPath -PathType Leaf)) { return $false }",
+        "    }",
+        "    return $true",
+        "}",
+        "# 启动程序初始化配置",
+        "$ready = $false",
+        "$process = Start-Process -FilePath \"$dir\\clash-verge.exe\" -WindowStyle Hidden -PassThru",
+        "try {",
+        "    $timeout = (Get-Date).AddSeconds(20)",
+        "    while ((Get-Date) -lt $timeout) {",
+        "        if (Test-ConfigReady $AdDir) {",
+        "            $ready = $true",
+        "            break",
+        "        }",
+        "        if ($process.HasExited) { break }",
+        "        Start-Sleep -Milliseconds 500",
+        "    }",
+        "} finally {",
+        "    Start-Sleep -Seconds 2",
+        "    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue",
+        "}",
+        "if (!$ready) { error 'Clash Verge Rev initialization failed' }"
+    ],
+    "post_install": [
+        "Get-ChildItem -LiteralPath \"$dir\" -Filter '*.original' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
+        "# 设置开机自启",
+        "$startupDir = [Environment]::GetFolderPath('Startup')",
+        "$lnk = Join-Path \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps\" 'Clash Verge.lnk'",
+        "if (Test-Path -LiteralPath $lnk) { Copy-Item -LiteralPath $lnk -Destination $startupDir -Force }"
+    ],
+    "pre_uninstall": [
+        "if (Get-Service -Name 'clash_verge_service' -ErrorAction 'SilentlyContinue') {",
+        "    if (!(is_admin)) { error \"$app requires admin rights to $cmd\"; break }",
+        "    Start-Process \"$dir\\resources\\clash-verge-service-uninstall.exe\" -Wait -Verb 'RunAs' -WindowStyle 'Hidden'; Start-Sleep -Seconds 3",
+        "}"
+    ],
+    "uninstaller": {
+        "script": "Remove-Item \"$env:APPDATA\\io.github.clash-verge-rev.clash-verge-rev\" -Recurse -Force -ErrorAction 'SilentlyContinue'"
+    },
+    "post_uninstall": [
+        "$startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Clash Verge.lnk'",
+        "if (Test-Path -LiteralPath $startupLnk) { Remove-Item -LiteralPath $startupLnk -Force }"
+    ],
+    "shortcuts": [
+        [
+            "clash-verge.exe",
+            "Clash Verge"
+        ]
+    ],
+    "persist": [
+        "io.github.clash-verge-rev.clash-verge-rev\\profiles",
+        "io.github.clash-verge-rev.clash-verge-rev\\config.yaml",
+        "io.github.clash-verge-rev.clash-verge-rev\\dns_config.yaml",
+        "io.github.clash-verge-rev.clash-verge-rev\\profiles.yaml",
+        "io.github.clash-verge-rev.clash-verge-rev\\verge.yaml"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v$version/Clash.Verge_$version_x64-setup.exe#/dl.7z"
+            }
+        }
+    }
+}

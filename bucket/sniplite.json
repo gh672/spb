@@ -1,0 +1,34 @@
+{
+    "version": "1.7.6",
+    "description": "A tiny, fast screenshot and pin tool (portable with OCR, x64).",
+    "homepage": "https://github.com/MrTangLuyao/sniplite",
+    "license": "MIT",
+    "url": "https://github.com/MrTangLuyao/sniplite/releases/download/v1.7.6/sniplite_1.7.6_portable_with_OCR_x64.exe",
+    "hash": "587dd410632887b888723fb9d44d74d85591bb444f5296eebabd070a6a487d92",
+    "bin": "sniplite_1.6.1_portable_with_OCR_x64.exe",
+    "shortcuts": [
+        [
+            "sniplite_1.6.1_portable_with_OCR_x64.exe",
+            "sniplite"
+        ]
+    ],
+    "pre_install": "New-Item -Path \"$dir\\sniplite.ini\" -ItemType File -Force | Out-Null",
+    "post_install": [
+        "Get-ChildItem -LiteralPath \"$dir\" -Filter '*.original' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
+        "# 设置开机自启",
+        "$startupDir = [Environment]::GetFolderPath('Startup')",
+        "$lnk = Join-Path \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\Scoop Apps\" 'SnipLite.lnk'",
+        "if (Test-Path -LiteralPath $lnk) { Copy-Item -LiteralPath $lnk -Destination $startupDir -Force }"
+    ],
+    "post_uninstall": [
+        "$startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'SnipLite.lnk'",
+        "if (Test-Path -LiteralPath $startupLnk) { Remove-Item -LiteralPath $startupLnk -Force }"
+    ],
+    "persist": "sniplite.ini",
+    "checkver": {
+        "github": "https://github.com/MrTangLuyao/sniplite"
+    },
+    "autoupdate": {
+        "url": "https://github.com/MrTangLuyao/sniplite/releases/download/v$version/sniplite_$version_portable_with_OCR_x64.exe"
+    }
+}

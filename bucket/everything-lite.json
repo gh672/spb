@@ -1,0 +1,36 @@
+{
+    "version": "1.4.1.1032",
+    "description": "Locate files and folders by name instantly. (lite version, does not contain IPC and ETP/FTP/HTTP servers)",
+    "homepage": "https://www.voidtools.com",
+    "license": "MIT",
+    "notes": "Run '$dir\\install-context.reg' to add Everything to right-click context menu.",
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://www.voidtools.com/Everything-1.4.1.1032.x64.Lite.zip"
+            ],
+            "hash": [
+                "bee05d4f64721fce51b026f52fb2420725c964c7b7be235c7042a58d4408ee24"
+            ]
+        }
+    },
+    "persist": "Everything.ini",
+    "shortcuts": [
+        [
+            "Everything.exe",
+            "Everything Lite",
+            "-config $persist_dir/Everything.ini"
+        ]
+    ],
+    "checkver": "Download Everything ([\\d.]+)",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://www.voidtools.com/Everything-$version.x64.Lite.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/Everything-$version.sha256"
+        }
+    }
+}
