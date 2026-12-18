@@ -1,3 +1,3 @@
 ```pwsh
-scoop bucket add spb https://github.com/gh672/spb
+scoop bucket add gh672-spb https://github.com/gh672/spb
 ```
