@@ -20,3 +20,52 @@ jobs:
         uses: ScoopInstaller/GithubActions@5bceeda181721d9d10a18fdcc3ddca6f33467ae6 # v3.0.0
         env:
           SKIP_UPDATED: 1
+
+  update-youdaodict:
+    name: Update YoudaoDict Manifest
+
+    runs-on: windows-latest
+
+    env:
+      ENTRY_URL: 'http://cidian.youdao.com/download/YoudaoDict.exe'
+      REFERER_URL: 'https://fanyi.youdao.com/download-Windows/'
+      USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+      MANIFEST_PATH: 'bucket/youdaodict.json'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check, download, and update manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $raw = curl.exe -fsSLI --max-time 20 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -w "`nX-Final-Url: %{url_effective}`n" $env:ENTRY_URL
+          $lines = $raw -split "`r?`n"
+          $url = (($lines | Where-Object { $_ -match '^X-Final-Url:' } | Select-Object -Last 1) -replace '^X-Final-Url:\s*', '').Trim()
+
+          $exe = Join-Path $env:RUNNER_TEMP 'YoudaoDictSetup.exe'
+          curl.exe -fsSL --retry 3 --max-time 300 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -o $exe $url
+
+          $ver = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion.Trim()
+          if (-not $ver) { throw "Empty FileVersion" }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLower()
+          $urlFrag = "$url#/dl.7z"
+
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          $json = [System.IO.File]::ReadAllText($env:MANIFEST_PATH, $utf8)
+          $json = [regex]::Replace($json, '("version"\s*:\s*)"[^"]*"', "`$1`"$ver`"", 1)
+          $json = [regex]::Replace($json, '("url"\s*:\s*)"[^"]*"', "`$1`"$urlFrag`"", 1)
+          $json = [regex]::Replace($json, '("hash"\s*:\s*)"[^"]*"', "`$1`"$hash`"", 1)
+          $null = $json | ConvertFrom-Json
+          [System.IO.File]::WriteAllText($env:MANIFEST_PATH, $json, $utf8)
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- $env:MANIFEST_PATH
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "youdaodict: update to $ver"
+            git push
+          }
+
