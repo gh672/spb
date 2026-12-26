@@ -29,7 +29,7 @@
         "New-Item -ItemType Junction -Path $AdDir -Target $AppDir  | Out-Null"
     ],
     "post_install": [
-        "@('$PLUGINSDIR', 'uninst.exe', '$_67_') | ForEach-Object { Remove-Item \"$dir\\$_\" -ErrorAction SilentlyContinue -Force -Recurse }"
+        "@('$PLUGINSDIR', 'uninst.exe', '$_65_') | ForEach-Object { Remove-Item \"$dir\\$_\" -ErrorAction SilentlyContinue -Force -Recurse }"
     ],
     "persist": [
         "DeskDict\\config.ini",
