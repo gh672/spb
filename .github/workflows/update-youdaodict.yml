@@ -14,128 +14,58 @@ env:
   USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   MANIFEST_PATH: 'bucket/youdaodict.json'
   STATE_PATH: '.github/state/youdaodict.json'
-  URL_FRAGMENT: '#/dl.7z'
 
 jobs:
-  check-and-update:
-    runs-on: ubuntu-latest
-
+  update:
+    runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Check remote installer headers and final URL
-        id: check
-        shell: bash
+      - name: Check, download, and update manifest
+        shell: pwsh
         run: |
-          set -euo pipefail
+          $ErrorActionPreference = 'Stop'
 
-          HEADERS=$(curl -fsSLI --max-time 20 \
-            -H "Referer: $REFERER_URL" \
-            -H "User-Agent: $USER_AGENT" \
-            -w $'\nX-Final-Url: %{url_effective}\n' \
-            "$ENTRY_URL")
+          $raw = curl.exe -fsSLI --max-time 20 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -w "`nX-Final-Url: %{url_effective}`n" $env:ENTRY_URL
+          $lines = $raw -split "`r?`n"
+          $url = (($lines | Where-Object { $_ -match '^X-Final-Url:' } | Select-Object -Last 1) -replace '^X-Final-Url:\s*', '').Trim()
+          $etag = (($lines | Where-Object { $_ -match '^etag:' } | Select-Object -Last 1) -replace '^etag:\s*', '').Trim()
+          $lastmod = (($lines | Where-Object { $_ -match '^last-modified:' } | Select-Object -Last 1) -replace '^last-modified:\s*', '').Trim()
+          $len = (($lines | Where-Object { $_ -match '^content-length:' } | Select-Object -Last 1) -replace '^content-length:\s*', '').Trim()
 
-          FINAL_URL=$(printf '%s\n' "$HEADERS" | awk -F': ' '/^X-Final-Url:/ {print $2}' | tr -d '\r')
-          ETAG=$(printf '%s\n' "$HEADERS" | grep -i '^etag:' | tail -n1 | sed 's/^[Ee][Tt][Aa][Gg]:[[:space:]]*//' | tr -d '\r')
-          LAST_MOD=$(printf '%s\n' "$HEADERS" | grep -i '^last-modified:' | tail -n1 | sed 's/^[Ll]ast-[Mm]odified:[[:space:]]*//' | tr -d '\r')
-          CONTENT_LEN=$(printf '%s\n' "$HEADERS" | grep -i '^content-length:' | tail -n1 | sed 's/^[Cc]ontent-[Ll]ength:[[:space:]]*//' | tr -d '\r')
+          if (Test-Path -LiteralPath $env:STATE_PATH) {
+            $old = Get-Content -LiteralPath $env:STATE_PATH -Raw | ConvertFrom-Json
+            if ($url -and $url -eq $old.final_url -and $etag -eq $old.etag -and $lastmod -eq $old.last_modified -and $len -eq $old.content_length) {
+              Write-Host "No change."
+              exit 0
+            }
+          }
 
-          echo "Final URL: ${FINAL_URL:-$ENTRY_URL}"
-          echo "ETag: ${ETAG:-<empty>}"
-          echo "Last-Modified: ${LAST_MOD:-<empty>}"
-          echo "Content-Length: ${CONTENT_LEN:-<empty>}"
+          $exe = Join-Path $env:RUNNER_TEMP 'YoudaoDictSetup.exe'
+          curl.exe -fsSL --retry 3 --max-time 300 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -o $exe $url
 
-          OLD_FINAL_URL=""
-          OLD_ETAG=""
-          OLD_LAST_MOD=""
-          OLD_LEN=""
-          if [ -f "$STATE_PATH" ]; then
-            OLD_FINAL_URL=$(jq -r '.final_url // ""' "$STATE_PATH")
-            OLD_ETAG=$(jq -r '.etag // ""' "$STATE_PATH")
-            OLD_LAST_MOD=$(jq -r '.last_modified // ""' "$STATE_PATH")
-            OLD_LEN=$(jq -r '.content_length // ""' "$STATE_PATH")
-          fi
+          $ver = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion.Trim()
+          if (-not $ver) { throw "Empty FileVersion" }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLower()
+          $urlFrag = "$url#/dl.7z"
 
-          if [ "$FINAL_URL" = "$OLD_FINAL_URL" ] && \
-             [ "$ETAG" = "$OLD_ETAG" ] && \
-             [ "$LAST_MOD" = "$OLD_LAST_MOD" ] && \
-             [ "$CONTENT_LEN" = "$OLD_LEN" ] && \
-             [ -n "$FINAL_URL" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No change detected."
-          else
-            {
-              echo "changed=true"
-              echo "final_url=$FINAL_URL"
-              echo "etag=$ETAG"
-              echo "last_modified=$LAST_MOD"
-              echo "content_length=$CONTENT_LEN"
-            } >> "$GITHUB_OUTPUT"
-            echo "Change detected!"
-          fi
+          $utf8 = [System.Text.UTF8Encoding]::new($false)
+          $json = [System.IO.File]::ReadAllText($env:MANIFEST_PATH, $utf8)
+          $json = [regex]::Replace($json, '("version"\s*:\s*)"[^"]*"', "`$1`"$ver`"", 1)
+          $json = [regex]::Replace($json, '("url"\s*:\s*)"[^"]*"', "`$1`"$urlFrag`"", 1)
+          $json = [regex]::Replace($json, '("hash"\s*:\s*)"[^"]*"', "`$1`"$hash`"", 1)
+          $null = $json | ConvertFrom-Json
+          [System.IO.File]::WriteAllText($env:MANIFEST_PATH, $json, $utf8)
 
-      - name: Download installer, compute SHA256, and update manifest
-        if: steps.check.outputs.changed == 'true'
-        env:
-          FINAL_URL: ${{ steps.check.outputs.final_url }}
-          ETAG: ${{ steps.check.outputs.etag }}
-          LAST_MOD: ${{ steps.check.outputs.last_modified }}
-          CONTENT_LEN: ${{ steps.check.outputs.content_length }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TMP_FILE="/tmp/YoudaoDictSetup.exe"
+          $stateDir = Split-Path -Parent $env:STATE_PATH
+          if ($stateDir) { New-Item -ItemType Directory -Path $stateDir -Force | Out-Null }
+          @{ final_url=$url; etag=$etag; last_modified=$lastmod; content_length=$len; version=$ver; sha256=$hash } | ConvertTo-Json | Set-Content -LiteralPath $env:STATE_PATH -Encoding utf8
 
-          curl -fsSL --retry 3 --max-time 300 \
-            -H "Referer: $REFERER_URL" \
-            -H "User-Agent: $USER_AGENT" \
-            -o "$TMP_FILE" \
-            "$FINAL_URL"
-
-          SHA256=$(sha256sum "$TMP_FILE" | awk '{print $1}')
-          echo "SHA256: $SHA256"
-
-          if [[ "$FINAL_URL" =~ cidian/static/([0-9.]+)/([0-9]+)/ ]]; then
-            NEW_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-          elif [ -n "$LAST_MOD" ]; then
-            NEW_VERSION=$(date -u -d "$LAST_MOD" '+%Y.%m.%d' 2>/dev/null || date -u '+%Y.%m.%d')
-          else
-            NEW_VERSION=$(date -u '+%Y.%m.%d')
-          fi
-          echo "New Version: $NEW_VERSION"
-
-          URL_WITH_FRAG="${FINAL_URL}${URL_FRAGMENT}"
-          jq --arg v "$NEW_VERSION" --arg u "$URL_WITH_FRAG" --arg h "$SHA256" \
-            '.version = $v | .url = $u | .hash = $h' \
-            "$MANIFEST_PATH" > "${MANIFEST_PATH}.tmp"
-          mv "${MANIFEST_PATH}.tmp" "$MANIFEST_PATH"
-
-          mkdir -p "$(dirname "$STATE_PATH")"
-          jq -n \
-            --arg final_url "$FINAL_URL" \
-            --arg etag "$ETAG" \
-            --arg last_modified "$LAST_MOD" \
-            --arg content_length "$CONTENT_LEN" \
-            --arg version "$NEW_VERSION" \
-            --arg sha256 "$SHA256" \
-            '{final_url: $final_url, etag: $etag, last_modified: $last_modified, content_length: $content_length, version: $version, sha256: $sha256}' \
-            > "$STATE_PATH"
-
-      - name: Commit and push changes
-        if: steps.check.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add "$MANIFEST_PATH" "$STATE_PATH"
-          if git diff --cached --quiet; then
-            echo "Nothing to commit."
-            exit 0
-          fi
-
-          NEW_VER=$(jq -r '.version' "$MANIFEST_PATH")
-          git commit -m "youdaodict: update to $NEW_VER"
-          git push
+          git add -- $env:MANIFEST_PATH $env:STATE_PATH
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "youdaodict: update to $ver"
+            git push
+          }
