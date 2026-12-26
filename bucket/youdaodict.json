@@ -1,10 +1,10 @@
 {
-    "version": "8.10.7.0",
+    "version": "11.3.30.0",
     "description": "网易有道词典",
     "homepage": "https://cidian.youdao.com",
     "license": "Proprietary",
-    "url": "https://download.ydstatic.com/cidian/static/8.10/20220418/YoudaoDictSetup.exe#/dl.7z",
-    "hash": "CC5EB23833575608D3A67E657356B8ACEBDAEEE13759E3C45A62CA317E5FB60B",
+    "url": "https://download.ydstatic.com/cidian/static/11.3/261127/YoudaoDictSetup.exe#/dl.7z",
+    "hash": "b559e495013ebfa3b571e86d98620e88558d2951ac2dea232afc0e5ccad8f6c2",
     "pre_install": [
         "Expand-7ZipArchive \"$dir\\`$PLUGINSDIR\\dict.7z\" \"$dir\"",
 
