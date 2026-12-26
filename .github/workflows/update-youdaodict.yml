@@ -13,7 +13,6 @@ env:
   REFERER_URL: 'https://fanyi.youdao.com/download-Windows/'
   USER_AGENT: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   MANIFEST_PATH: 'bucket/youdaodict.json'
-  STATE_PATH: '.github/state/youdaodict.json'
 
 jobs:
   update:
@@ -29,17 +28,6 @@ jobs:
           $raw = curl.exe -fsSLI --max-time 20 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -w "`nX-Final-Url: %{url_effective}`n" $env:ENTRY_URL
           $lines = $raw -split "`r?`n"
           $url = (($lines | Where-Object { $_ -match '^X-Final-Url:' } | Select-Object -Last 1) -replace '^X-Final-Url:\s*', '').Trim()
-          $etag = (($lines | Where-Object { $_ -match '^etag:' } | Select-Object -Last 1) -replace '^etag:\s*', '').Trim()
-          $lastmod = (($lines | Where-Object { $_ -match '^last-modified:' } | Select-Object -Last 1) -replace '^last-modified:\s*', '').Trim()
-          $len = (($lines | Where-Object { $_ -match '^content-length:' } | Select-Object -Last 1) -replace '^content-length:\s*', '').Trim()
-
-          if (Test-Path -LiteralPath $env:STATE_PATH) {
-            $old = Get-Content -LiteralPath $env:STATE_PATH -Raw | ConvertFrom-Json
-            if ($url -and $url -eq $old.final_url -and $etag -eq $old.etag -and $lastmod -eq $old.last_modified -and $len -eq $old.content_length) {
-              Write-Host "No change."
-              exit 0
-            }
-          }
 
           $exe = Join-Path $env:RUNNER_TEMP 'YoudaoDictSetup.exe'
           curl.exe -fsSL --retry 3 --max-time 300 -H "Referer: $env:REFERER_URL" -H "User-Agent: $env:USER_AGENT" -o $exe $url
@@ -57,13 +45,9 @@ jobs:
           $null = $json | ConvertFrom-Json
           [System.IO.File]::WriteAllText($env:MANIFEST_PATH, $json, $utf8)
 
-          $stateDir = Split-Path -Parent $env:STATE_PATH
-          if ($stateDir) { New-Item -ItemType Directory -Path $stateDir -Force | Out-Null }
-          @{ final_url=$url; etag=$etag; last_modified=$lastmod; content_length=$len; version=$ver; sha256=$hash } | ConvertTo-Json | Set-Content -LiteralPath $env:STATE_PATH -Encoding utf8
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- $env:MANIFEST_PATH $env:STATE_PATH
+          git add -- $env:MANIFEST_PATH
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "youdaodict: update to $ver"
