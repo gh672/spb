@@ -22,8 +22,8 @@
         "    New-Item -ItemType File -Path $wbConfig -Force | Out-Null",
         "}",
 
-        "Remove-Item -LiteralPath $AdDir  -Force -Recurse",
-        "Remove-Item -LiteralPath $AppDir -Force -Recurse",
+        "Remove-Item -LiteralPath $AdDir  -Force -Recurse -ErrorAction SilentlyContinue",
+        "Remove-Item -LiteralPath $AppDir -Force -Recurse -ErrorAction SilentlyContinue",
 
         "New-Item -ItemType Directory -Force -Path $AppDir | Out-Null",
         "New-Item -ItemType Junction -Path $AdDir -Target $AppDir  | Out-Null"
