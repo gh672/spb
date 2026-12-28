@@ -23,9 +23,9 @@
             "$item = $data | Where-Object { $_.Ftitle -eq 'Windows PC' } | Select-Object -First 1",
             "Write-Output $item.Flink1"
         ],
-        "regex": "https?://(?<url>[^\\s]+?QQMusic(?<version>[\\d.]+)\\.exe[^\\s]*)"
+        "regex": "https?://c\\.y\\.qq\\.com/(?<url>[^\\s]+?QQMusic(?<version>[\\d.]+)\\.exe[^\\s]*)"
     },
     "autoupdate": {
-        "url": "https://$matchUrl#/dl.7z"
+        "url": "https://c.y.qq.com/$matchUrl#/dl.7z"
     }
 }
