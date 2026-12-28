@@ -1,5 +1,5 @@
 {
-    "version": "22.9.3",
+    "version": "22.93.3918.1217",
     "description": "一款带有精彩音乐推荐功能的播放器",
     "homepage": "https://y.qq.com",
     "license": {
@@ -20,13 +20,12 @@
             "$res = Invoke-WebRequest -UseBasicParsing -Uri 'https://y.qq.com/download/download.js'",
             "$json = $res.Content -replace '^.*?\\(', '' -replace '\\);?\\s*$', ''",
             "$data = ($json | ConvertFrom-Json).data",
-            "$item = $data | Where-Object { $_.Ftitle -eq 'Windows PC' }",
-            "$version = $item.Fversion -replace '^.*?:', ''",
-            "Write-Output \"$version|$($item.Flink1)\""
+            "$item = $data | Where-Object { $_.Ftitle -eq 'Windows PC' } | Select-Object -First 1",
+            "Write-Output $item.Flink1"
         ],
-        "regex": "(?<version>[\\d.]+)\\|(?<url>https?://[^\\s]+)"
+        "regex": "https?://(?<url>[^\\s]+?QQMusic(?<version>[\\d.]+)\\.exe[^\\s]*)"
     },
     "autoupdate": {
-        "url": "$matchUrl#/dl.7z"
+        "url": "https://$matchUrl#/dl.7z"
     }
 }
